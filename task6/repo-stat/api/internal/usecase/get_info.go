@@ -28,6 +28,8 @@ func (f *Fetch) GetSubInfo(ctx context.Context) ([]domain.Repo, error) {
 	if err != nil {
 		return nil, err
 	}
-	_ = f.cache.Set(ctx, subInfoCacheKey, info)
+	if len(info) > 0 {
+		_ = f.cache.Set(ctx, subInfoCacheKey, info)
+	}
 	return info, nil
 }

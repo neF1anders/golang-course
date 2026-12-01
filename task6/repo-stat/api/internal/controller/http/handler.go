@@ -7,6 +7,8 @@ import (
 	"repo-stat/api/config"
 	"repo-stat/api/internal/adapter/cache"
 	"repo-stat/api/internal/adapter/processor"
+	"repo-stat/api/internal/adapter/ratelimit"
+	"repo-stat/api/internal/adapter/redisclient"
 	"repo-stat/api/internal/adapter/subscribe"
 	"repo-stat/api/internal/adapter/subscriber"
 	"repo-stat/api/internal/usecase"
@@ -30,19 +32,24 @@ func NewHandler(ctx context.Context, log *slog.Logger, cfg config.Config) (http.
 		log.Error("cannot init subscribe adapter", "error", err)
 		return nil, err
 	}
-	redisCache := cache.NewClient(log, cfg.Services.Redis, cfg.Cache)
+	redisClient := redisclient.New(cfg.Services.Redis)
 	go func() {
 		<-ctx.Done()
-		if err := redisCache.Close(); err != nil {
+		if err := redisClient.Close(); err != nil {
 			log.Error("failed to close redis client", "error", err)
 		}
 	}()
+	redisCache := cache.New(log, redisClient, cfg.Cache)
 	pingUseCase := usecase.NewPing(subscriberClient, processorClient)
 	fetchUseCase := usecase.NewFetch(processorClient, redisCache)
 	retrieveUseCase := usecase.NewRetrieverUseCase(subscribeClient, redisCache)
 	mux := http.NewServeMux()
 	AddRoutes(mux, log, pingUseCase, fetchUseCase, retrieveUseCase)
 
-	var handler http.Handler = mux
-	return handler, nil
+	limiter := ratelimit.NewFallbackLimiter(
+		ratelimit.NewRedisLimiter(redisClient, cfg.RateLimit),
+		ratelimit.NewInMemLimiter(cfg.RateLimit),
+		log,
+	)
+	return RateLimit(limiter, log)(mux), nil
 }

@@ -33,7 +33,8 @@ type CacheConfig struct {
 }
 
 type RateLimitConfig struct {
-	RequestsPerSecond int `yaml:"requests_per_second" env:"REQUEST_PER_SECOND" env-default:"5"`
+	RequestsPerSecond int `yaml:"requests_per_second" env:"RATE_LIMIT_RPS" env-default:"5"`
+	Burst             int `yaml:"burst" env:"RATE_LIMIT_BURST" env-default:"10"`
 }
 
 type Config struct {

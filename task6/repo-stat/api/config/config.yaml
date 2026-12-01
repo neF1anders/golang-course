@@ -13,6 +13,7 @@ cache:
 
 rate_limit:
   requests_per_second: 5
+  burst: 10
 
 services:
   subscriber: "subscriber:8082"

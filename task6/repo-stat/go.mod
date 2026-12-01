@@ -1,6 +1,6 @@
 module repo-stat
 
-go 1.24.13
+go 1.26.0
 
 require (
 	github.com/golang-migrate/migrate/v4 v4.19.1
@@ -42,6 +42,7 @@ require (
 	golang.org/x/sync v0.19.0 // indirect
 	golang.org/x/sys v0.39.0 // indirect
 	golang.org/x/text v0.32.0 // indirect
+	golang.org/x/time v0.16.0
 	golang.org/x/tools v0.39.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20251202230838-ff82c1b0f217 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect

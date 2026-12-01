@@ -2,7 +2,7 @@ SHELL = /bin/sh
 
 CONTAINER_RUNTIME ?= docker
 
-.PHONY: check-container-runtime up down down-volumes run-tests test lint proto unit
+.PHONY: check-container-runtime up down down-volumes run-tests test lint proto unit rate-limit-test
 
 up: check-container-runtime down ## Up containers with compose
 	$(CONTAINER_RUNTIME) compose up --build -d
@@ -20,12 +20,15 @@ test: check-container-runtime ## Up containers and run tests
 	@$(MAKE) down-volumes
 	@$(MAKE) up
 	@echo "Waiting for cluster to start" \
-		&& for i in $$(seq 15); do \
-			curl -sf http://localhost:28080 >/dev/null 2>&1 && break \
-				|| true; \
+		&& for i in $$(seq 120); do \
+			curl -s -m 3 http://localhost:28080/api/ping 2>/dev/null | grep -q '"status":"ok"' \
+				&& curl -sf -m 10 -o /dev/null http://localhost:28080/subscriptions/info && exit 0; \
 			sleep 1; \
-		done || { echo "Error: timeout"; exit 1; }
+		done; echo "Error: timeout"; exit 1
 	@$(MAKE) run-tests; status=$$?; $(MAKE) down-volumes; exit $$status
+
+rate-limit-test: ## Burst requests at the running stack and expect 429
+	./scripts/rate_limit_test.sh
 
 lint: ## Run linters
 	$(MAKE) -C repo-stat lint

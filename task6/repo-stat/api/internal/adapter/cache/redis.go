@@ -19,20 +19,10 @@ type Cache struct {
 	ttl    time.Duration
 }
 
-func NewClient(log *slog.Logger, clientConfig config.Redis, cacheConfig config.CacheConfig) *Cache {
-	db := redis.NewClient(&redis.Options{
-		Addr:         clientConfig.Addr,
-		Password:     clientConfig.Password,
-		DB:           clientConfig.DB,
-		Username:     clientConfig.User,
-		MaxRetries:   clientConfig.MaxRetries,
-		DialTimeout:  clientConfig.DialTimeout,
-		ReadTimeout:  clientConfig.Timeout,
-		WriteTimeout: clientConfig.Timeout,
-	})
+func New(log *slog.Logger, client *redis.Client, cacheConfig config.CacheConfig) *Cache {
 	return &Cache{
 		log:    log,
-		client: db,
+		client: client,
 		ttl:    time.Duration(cacheConfig.TTLSeconds) * time.Second,
 	}
 }
@@ -96,8 +86,4 @@ func (c *Cache) Delete(ctx context.Context, key string) error {
 		return err
 	}
 	return nil
-}
-
-func (c *Cache) Close() error {
-	return c.client.Close()
 }

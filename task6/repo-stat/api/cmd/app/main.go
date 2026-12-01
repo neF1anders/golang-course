@@ -11,10 +11,14 @@ import (
 	"repo-stat/platform/httpserver"
 	"repo-stat/platform/logger"
 
+	"google.golang.org/grpc/resolver"
+
 	_ "repo-stat/api/docs"
 )
 
 func run(ctx context.Context) error {
+	resolver.SetDefaultScheme("passthrough")
+
 	// config
 	var configPath string
 	flag.StringVar(&configPath, "config", "api/config/config.yaml", "server configuration file")
