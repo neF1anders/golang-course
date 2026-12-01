@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"repo-stat/api/config"
+	"repo-stat/api/internal/adapter/cache"
 	"repo-stat/api/internal/adapter/processor"
 	"repo-stat/api/internal/adapter/subscribe"
 	"repo-stat/api/internal/adapter/subscriber"
@@ -29,9 +30,16 @@ func NewHandler(ctx context.Context, log *slog.Logger, cfg config.Config) (http.
 		log.Error("cannot init subscribe adapter", "error", err)
 		return nil, err
 	}
+	redisCache := cache.NewClient(log, cfg.Services.Redis, cfg.Cache)
+	go func() {
+		<-ctx.Done()
+		if err := redisCache.Close(); err != nil {
+			log.Error("failed to close redis client", "error", err)
+		}
+	}()
 	pingUseCase := usecase.NewPing(subscriberClient, processorClient)
-	fetchUseCase := usecase.NewFetch(processorClient)
-	retrieveUseCase := usecase.NewRetrieverUseCase(subscribeClient)
+	fetchUseCase := usecase.NewFetch(processorClient, redisCache)
+	retrieveUseCase := usecase.NewRetrieverUseCase(subscribeClient, redisCache)
 	mux := http.NewServeMux()
 	AddRoutes(mux, log, pingUseCase, fetchUseCase, retrieveUseCase)
 

@@ -16,3 +16,8 @@ type Retriever interface {
 	Unsubscribe(ctx context.Context, slug domain.Slug) error
 	SubInfo(ctx context.Context) ([]domain.Slug, error)
 }
+type Cache interface {
+	Get(ctx context.Context, key string) (value []domain.Repo, found bool, err error)
+	Set(ctx context.Context, key string, value []domain.Repo) error
+	Delete(ctx context.Context, key string) error
+}

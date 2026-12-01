@@ -6,20 +6,30 @@ import (
 )
 
 type RetrieverUseCase struct {
-	db Retriever
+	cache Cache
+	db    Retriever
 }
 
-func NewRetrieverUseCase(db Retriever) *RetrieverUseCase {
+func NewRetrieverUseCase(db Retriever, cache Cache) *RetrieverUseCase {
 	return &RetrieverUseCase{
-		db: db,
+		cache: cache,
+		db:    db,
 	}
 }
 
 func (u *RetrieverUseCase) Subscribe(ctx context.Context, slug domain.Slug) error {
-	return u.db.Subscribe(ctx, slug)
+	if err := u.db.Subscribe(ctx, slug); err != nil {
+		return err
+	}
+	_ = u.cache.Delete(ctx, subInfoCacheKey)
+	return nil
 }
 func (u *RetrieverUseCase) Unsubscribe(ctx context.Context, slug domain.Slug) error {
-	return u.db.Unsubscribe(ctx, slug)
+	if err := u.db.Unsubscribe(ctx, slug); err != nil {
+		return err
+	}
+	_ = u.cache.Delete(ctx, subInfoCacheKey)
+	return nil
 }
 func (u *RetrieverUseCase) SubInfo(ctx context.Context) ([]domain.Slug, error) {
 	slugs, err := u.db.SubInfo(ctx)
