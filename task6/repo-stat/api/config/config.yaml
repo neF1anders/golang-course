@@ -1,0 +1,29 @@
+app:
+  app_name: "repo-stat-api"
+
+http:
+  address: "localhost:8081"
+  timeout: "5s"
+
+logger:
+  log_level: "DEBUG"
+
+cache:
+  ttl_seconds: 60
+
+rate_limit:
+  requests_per_second: 5
+  burst: 10
+
+services:
+  subscriber: "subscriber:8082"
+  processor: "processor:8083"
+  subscribe: "subscribe:8085"
+  redis:
+    addr: "redis:6379"
+    password: 
+    user: 
+    db: 0
+    max_retries: 1
+    dial_timeout: 100ms
+    timeout: 300ms

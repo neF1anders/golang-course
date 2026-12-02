@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  TASK_NUMBER: 5
+  TASK_NUMBER: 6
 
 jobs:
   lint-and-unit:
