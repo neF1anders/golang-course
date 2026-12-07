@@ -1,0 +1,16 @@
+logger:
+  log_level: "DEBUG"
+
+kafka:
+  brokers: ["kafka:9092"]
+
+topics:
+  group: "collector"
+  commands: "collect-commands"
+  results: "collect-results"
+
+subscribe:
+  address: "subscribe:8085"
+  timeout: "3s"
+
+collect_interval: "15s"

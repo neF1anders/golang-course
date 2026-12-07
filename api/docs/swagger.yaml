@@ -1,0 +1,215 @@
+basePath: /
+definitions:
+  dto.ErrorResponse:
+    properties:
+      error:
+        type: string
+    type: object
+  dto.PingResponse:
+    properties:
+      services:
+        items:
+          $ref: '#/definitions/dto.ServiceStatus'
+        type: array
+      status:
+        type: string
+    type: object
+  dto.Repo:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      forks:
+        type: integer
+      full_name:
+        type: string
+      stars:
+        type: integer
+    type: object
+  dto.Repos:
+    properties:
+      repositories:
+        items:
+          $ref: '#/definitions/dto.Repo'
+        type: array
+    type: object
+  dto.ServiceStatus:
+    properties:
+      name:
+        type: string
+      status:
+        type: string
+    type: object
+  dto.Slug:
+    properties:
+      owner:
+        type: string
+      repo:
+        type: string
+    type: object
+  dto.Slugs:
+    properties:
+      subscriptions:
+        items:
+          $ref: '#/definitions/dto.Slug'
+        type: array
+    type: object
+  dto.SubscribeResponse:
+    properties:
+      owner:
+        type: string
+      repo:
+        type: string
+      status:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: GitHub repository statistics behind an API gateway with caching and
+    rate limiting.
+  title: Repo Stat API
+  version: "2.0"
+paths:
+  /api/ping:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.PingResponse'
+      summary: Health of the downstream services
+      tags:
+      - health
+  /subscriptions:
+    delete:
+      parameters:
+      - description: Repository owner
+        in: query
+        name: owner
+        required: true
+        type: string
+      - description: Repository name
+        in: query
+        name: repo
+        required: true
+        type: string
+      responses:
+        "204":
+          description: ""
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: subscription not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Unsubscribe from a GitHub repository
+      tags:
+      - subscriptions
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.Slugs'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: List subscriptions
+      tags:
+      - subscriptions
+    post:
+      parameters:
+      - description: Repository owner
+        in: query
+        name: owner
+        required: true
+        type: string
+      - description: Repository name
+        in: query
+        name: repo
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SubscribeResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: repository not found on GitHub
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Subscribe to a GitHub repository
+      tags:
+      - subscriptions
+  /subscriptions/info:
+    get:
+      description: Served from Redis when cached, otherwise from the processor service.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.Repos'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Statistics of subscribed repositories
+      tags:
+      - subscriptions
+swagger: "2.0"

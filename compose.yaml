@@ -1,0 +1,164 @@
+x-service-build: &service-build
+  context: .
+  dockerfile: build/Dockerfile
+
+services:
+  api:
+    image: repo-stat/api:latest
+    build:
+      <<: *service-build
+      args:
+        SERVICE: api
+    container_name: api
+    restart: unless-stopped
+    ports:
+      - "28080:8081"
+    volumes:
+      - ./api/config/config.yaml:/config.yaml:ro
+    environment:
+      LISTEN_ADDRESS: ":8081"
+      CACHE_TTL_SECONDS: "5"
+      RATE_LIMIT_RPS: "20"
+      RATE_LIMIT_BURST: "40"
+    depends_on:
+      processor:
+        condition: service_started
+      subscribe:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  subscribe:
+    image: repo-stat/subscribe:latest
+    build:
+      <<: *service-build
+      args:
+        SERVICE: subscribe
+    container_name: subscribe
+    restart: unless-stopped
+    volumes:
+      - ./subscribe/config/config.yaml:/config.yaml:ro
+    environment:
+      LISTEN_ADDRESS: ":8085"
+    depends_on:
+      postgres_subscriptions:
+        condition: service_healthy
+
+  processor:
+    image: repo-stat/processor:latest
+    build:
+      <<: *service-build
+      args:
+        SERVICE: processor
+    container_name: processor
+    restart: unless-stopped
+    volumes:
+      - ./processor/config/config.yaml:/config.yaml:ro
+    environment:
+      LISTEN_ADDRESS: ":8083"
+    depends_on:
+      postgres_info:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  collector:
+    image: repo-stat/collector:latest
+    build:
+      <<: *service-build
+      args:
+        SERVICE: collector
+    container_name: collector
+    restart: unless-stopped
+    volumes:
+      - ./collector/config/config.yaml:/config.yaml:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+      subscribe:
+        condition: service_started
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  postgres_subscriptions:
+    image: postgres:16-alpine
+    container_name: postgres_subscriptions
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres_subscriptions
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: subscriptions
+    volumes:
+      - postgres_subscriptions:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres_subscriptions -d subscriptions"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres_info:
+    image: postgres:16-alpine
+    container_name: postgres_info
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres_info
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: info
+    volumes:
+      - postgres_info:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres_info -d info"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  zookeeper:
+    image: zookeeper:3.8
+    container_name: zookeeper
+    environment:
+      ZOO_MY_ID: 1
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: wurstmeister/kafka:latest
+    container_name: kafka
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  tests:
+    image: repo-stat/tests:latest
+    build:
+      context: tests
+    profiles: ["tests"]
+
+volumes:
+  postgres_subscriptions:
+  postgres_info:

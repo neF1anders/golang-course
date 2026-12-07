@@ -1,0 +1,21 @@
+grpc:
+  address: "localhost:8083"
+
+logger:
+  log_level: "DEBUG"
+
+kafka:
+  brokers: ["kafka:9092"]
+
+topics:
+  group: "processor"
+  commands: "collect-commands"
+  results: "collect-results"
+
+database:
+  host: "postgres_info"
+  port: 5432
+  user: "postgres_info"
+  password: "postgres"
+  dbname: "info"
+  sslmode: "disable"

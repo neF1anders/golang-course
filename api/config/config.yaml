@@ -1,0 +1,25 @@
+http:
+  address: "localhost:8081"
+  timeout: "10s"
+
+logger:
+  log_level: "DEBUG"
+
+services:
+  processor: "processor:8083"
+  subscribe: "subscribe:8085"
+  timeout: "5s"
+
+redis:
+  addr: "redis:6379"
+  db: 0
+  max_retries: 1
+  dial_timeout: "100ms"
+  timeout: "300ms"
+
+cache:
+  ttl_seconds: 60
+
+rate_limit:
+  requests_per_second: 5
+  burst: 10

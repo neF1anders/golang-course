@@ -3,13 +3,10 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, master]
+    branches: [main]
 
 permissions:
   contents: read
-
-env:
-  TASK_NUMBER: 6
 
 jobs:
   lint-and-unit:
@@ -17,18 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Set working directory
-        id: paths
-        run: |
-          TASK="task${{ env.TASK_NUMBER }}"
-          echo "Extracted task: $TASK"
-          echo "task=$TASK" >> $GITHUB_OUTPUT
-
       - uses: actions/setup-go@v5
         with:
-          go-version-file: ${{ steps.paths.outputs.task }}/repo-stat/go.mod
+          go-version-file: go.mod
           cache: true
-          cache-dependency-path: ${{ steps.paths.outputs.task }}/repo-stat/go.sum
 
       - name: Install protoc
         run: |
@@ -36,22 +25,18 @@ jobs:
           sudo apt-get install -y protobuf-compiler
 
       - name: Install tools
-        run: make -C repo-stat tools
-        working-directory: ${{ steps.paths.outputs.task }}
+        run: make tools
 
       - name: Check protobuf generation
         run: |
           make proto
           git diff --exit-code
-        working-directory: ${{ steps.paths.outputs.task }}
 
       - name: Lint
         run: make lint
-        working-directory: ${{ steps.paths.outputs.task }}
 
       - name: Unit
         run: make unit
-        working-directory: ${{ steps.paths.outputs.task }}
 
   integration:
     runs-on: ubuntu-latest
@@ -59,15 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Set working directory
-        id: paths
-        run: |
-          TASK="task${{ env.TASK_NUMBER }}"
-          echo "Extracted task: $TASK"
-          echo "task=$TASK" >> $GITHUB_OUTPUT
-
       - name: Integration tests
         run: make test
-        working-directory: ${{ steps.paths.outputs.task }}/repo-stat
         env:
           CONTAINER_RUNTIME: docker
