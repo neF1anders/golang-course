@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net"
 	"net/http"
@@ -43,9 +42,5 @@ func clientIP(r *http.Request) string {
 }
 
 func writeRateLimitExceeded(w http.ResponseWriter, log *slog.Logger) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusTooManyRequests)
-	if err := json.NewEncoder(w).Encode(dto.ErrorResponse{Error: "rate limit exceeded"}); err != nil {
-		log.Error("failed to write rate limit response", "error", err)
-	}
+	writeJSON(w, log, http.StatusTooManyRequests, dto.ErrorResponse{Error: "rate limit exceeded"})
 }

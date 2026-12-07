@@ -3,65 +3,50 @@ package grpc
 import (
 	"context"
 	"log/slog"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"repo-stat/platform/grpcerr"
+	"repo-stat/processor/internal/domain"
 	"repo-stat/processor/internal/usecase"
 	pb "repo-stat/proto/processor"
-
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+var errorRules = []grpcerr.Rule{
+	{Err: domain.ErrCollectorUnavailable, Code: codes.Unavailable},
+}
 
 type ProcessorServer struct {
 	pb.UnimplementedProcessorServer
 	log   *slog.Logger
-	fetch *usecase.FetchUseCase
-	ping  *usecase.Ping
+	stats *usecase.Stats
 }
 
-func NewProcessorServer(log *slog.Logger, fetch *usecase.FetchUseCase, ping *usecase.Ping) *ProcessorServer {
-	return &ProcessorServer{
-		log:   log,
-		fetch: fetch,
-		ping:  ping,
-	}
+func NewProcessorServer(log *slog.Logger, stats *usecase.Stats) *ProcessorServer {
+	return &ProcessorServer{log: log, stats: stats}
 }
 
-/*
-	func (s *ProcessorServer) GetInfo(ctx context.Context, req *pb.Data) (*pb.Repo, error) {
-		s.log.Debug("processor fetch request received")
-		repoInfo, err := s.fetch.GetInfo(ctx, req.Owner, req.Repo)
-		if err != nil {
-			return nil, err
-		}
-		return &pb.Repo{
-			Name:        repoInfo.Name,
-			Description: repoInfo.Description,
-			Stars:       int32(repoInfo.Stars),
-			Forks:       int32(repoInfo.Forks),
-			Date:        timestamppb.New(repoInfo.Date),
-		}, nil
-	}
-*/
-func (s *ProcessorServer) GetSubInfo(ctx context.Context, req *pb.Empty) (*pb.Repos, error) {
-	s.log.Debug("processor sub-fetch request received")
-	repoInfo, err := s.fetch.GetSubInfo(ctx)
+func (s *ProcessorServer) GetSubInfo(ctx context.Context, _ *pb.Empty) (*pb.Repos, error) {
+	repos, err := s.stats.List(ctx)
 	if err != nil {
-		return nil, err
+		st := grpcerr.ToStatus(err, errorRules...)
+		grpcerr.LogFailure(s.log, "list repositories", err, st)
+		return nil, st
 	}
-	res := &pb.Repos{}
-	for _, el := range repoInfo {
-		res.Subscriptions = append(res.Subscriptions, &pb.Repo{
-			Name:        el.Name,
-			Description: el.Description,
-			Stars:       int32(el.Stars),
-			Forks:       int32(el.Forks),
-			Date:        timestamppb.New(el.Date),
+	reply := &pb.Repos{Subscriptions: make([]*pb.Repo, 0, len(repos))}
+	for _, repo := range repos {
+		reply.Subscriptions = append(reply.Subscriptions, &pb.Repo{
+			Name:        repo.Name,
+			Description: repo.Description,
+			Stars:       int32(repo.Stars),
+			Forks:       int32(repo.Forks),
+			Date:        timestamppb.New(repo.CreatedAt),
 		})
 	}
-	return res, nil
+	return reply, nil
 }
 
-func (s *ProcessorServer) Ping(ctx context.Context, _ *pb.PingRequest) (*pb.PingResponse, error) {
-	s.log.Debug("processor ping request received")
-	return &pb.PingResponse{
-		Reply: s.ping.Execute(ctx),
-	}, nil
+func (s *ProcessorServer) Ping(context.Context, *pb.PingRequest) (*pb.PingResponse, error) {
+	return &pb.PingResponse{Reply: "pong"}, nil
 }

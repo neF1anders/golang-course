@@ -3,87 +3,52 @@ package main
 import (
 	"context"
 	"flag"
-	"fmt"
-	"os"
-	"os/signal"
+
+	"golang.org/x/sync/errgroup"
+
 	"repo-stat/collector/config"
-	"repo-stat/platform/logger"
-
-	"repo-stat/collector/internal/adapter/broker"
 	"repo-stat/collector/internal/adapter/github"
-	"repo-stat/collector/internal/adapter/grpc"
+	"repo-stat/collector/internal/adapter/publisher"
+	"repo-stat/collector/internal/adapter/subscribe"
 	"repo-stat/collector/internal/controller/consumer"
-	"repo-stat/collector/internal/controller/producer"
-
+	"repo-stat/collector/internal/controller/scheduler"
 	"repo-stat/collector/internal/usecase"
+	"repo-stat/platform/app"
+	"repo-stat/platform/kafka"
+	"repo-stat/platform/logger"
 )
 
-func run(ctx context.Context) error {
-	// config
-	var configPath string
-	flag.StringVar(&configPath, "config", "collector/config/config.yaml", "server configuration file")
-	flag.Parse()
-
-	cfg := config.MustLoad(configPath)
-
-	log := logger.MustMakeLogger(cfg.Logger.LogLevel)
-	log.Info("starting collector server...")
-	log.Debug("debug messages are enabled")
-
-	githubClient := github.NewClient(log)
-	subscribeClient, err := grpc.NewClient(cfg.Services.Subscribe, log)
-	if err != nil {
-		log.Info(fmt.Sprintf("unsuccessful connection to subscribe: %s", err))
-	}
-
-	kafkaProducer := broker.NewProducer([]string{cfg.Kafka.Brokers}, cfg.Kafka.OutputTopic, log)
-	defer func() {
-		err := kafkaProducer.Close()
-		if err != nil {
-			log.Error("failed to close producer", "error", err)
-		}
-	}()
-	log.Debug("adapters are loaded successfully")
-
-	kafkaPublisher := producer.NewResultPublisher(kafkaProducer, cfg.Kafka.OutputTopic)
-	getSubInfoUseCase := usecase.NewGetSubInfoUseCase(githubClient, subscribeClient)
-	getAndPublishUseCase := usecase.NewGetAndPublishUseCase(getSubInfoUseCase, kafkaPublisher)
-	log.Debug("usecases are loaded successfully")
-
-	updateScheduler := consumer.NewScheduler(log, getAndPublishUseCase, cfg.Kafka.Interval)
-	messageHandler := consumer.NewOrderMessageHandler(getAndPublishUseCase)
-	log.Debug("controllers are loaded successfully")
-
-	kafkaConsumer, err := broker.NewConsumer([]string{cfg.Kafka.Brokers}, cfg.Kafka.Group, cfg.Kafka.InputTopic, messageHandler, log)
-	if err != nil {
-		log.Error("failed to initialize consumer", "error", err)
-		return err
-	}
-	defer func() {
-		err := kafkaConsumer.Stop()
-		if err != nil {
-			log.Error("failed to close consumer", "error", err)
-		}
-	}()
-	if err := kafkaConsumer.Start(ctx); err != nil {
-		log.Error("failed to start kafka consumer", "error", err)
-		return err
-	}
-	updateScheduler.Start(ctx)
-	log.Info("collector is up successfully")
-	<-ctx.Done()
-	return nil
+func main() {
+	app.Run(run)
 }
 
-func main() {
-	ctx := context.Background()
-	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt)
-	if err := run(ctx); err != nil {
-		_, err = fmt.Fprintln(os.Stderr, err)
-		if err != nil {
-			fmt.Printf("launching server error: %s\n", err)
-		}
-		cancel()
-		os.Exit(1)
+func run(ctx context.Context) error {
+	configPath := flag.String("config", "collector/config/config.yaml", "path to the configuration file")
+	flag.Parse()
+
+	cfg := config.MustLoad(*configPath)
+	log := logger.MustMakeLogger(cfg.Logger.LogLevel)
+
+	subscribeClient, err := subscribe.NewClient(cfg.Subscribe.Address, cfg.Subscribe.Timeout)
+	if err != nil {
+		return err
 	}
+	defer func() { _ = subscribeClient.Close() }()
+
+	producer := kafka.NewProducer(cfg.Kafka, cfg.Topics.Results)
+	defer func() { _ = producer.Close() }()
+
+	collect := usecase.NewCollect(subscribeClient, github.NewClient(), publisher.New(producer))
+	commands := consumer.NewCommands(collect)
+
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error {
+		return kafka.NewConsumer(log, cfg.Kafka, cfg.Topics.Group, cfg.Topics.Commands, commands.Handle).Run(ctx)
+	})
+	group.Go(func() error {
+		return scheduler.New(log, collect, cfg.CollectInterval).Run(ctx)
+	})
+
+	log.Info("collector service started", "interval", cfg.CollectInterval)
+	return group.Wait()
 }

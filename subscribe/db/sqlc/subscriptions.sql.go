@@ -9,7 +9,7 @@ import (
 	"context"
 )
 
-const delete = `-- name: Delete :exec
+const delete = `-- name: Delete :execrows
 DELETE FROM subscriptions
 WHERE owner = $1 AND repo = $2
 `
@@ -19,9 +19,12 @@ type DeleteParams struct {
 	Repo  string `json:"repo"`
 }
 
-func (q *Queries) Delete(ctx context.Context, arg DeleteParams) error {
-	_, err := q.db.Exec(ctx, delete, arg.Owner, arg.Repo)
-	return err
+func (q *Queries) Delete(ctx context.Context, arg DeleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, delete, arg.Owner, arg.Repo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const list = `-- name: List :many
@@ -54,7 +57,7 @@ func (q *Queries) List(ctx context.Context) ([]ListRow, error) {
 	return items, nil
 }
 
-const push = `-- name: Push :exec
+const push = `-- name: Push :execrows
 INSERT INTO subscriptions (owner, repo)
 VALUES ($1, $2)
 ON CONFLICT (owner, repo) DO NOTHING
@@ -65,7 +68,10 @@ type PushParams struct {
 	Repo  string `json:"repo"`
 }
 
-func (q *Queries) Push(ctx context.Context, arg PushParams) error {
-	_, err := q.db.Exec(ctx, push, arg.Owner, arg.Repo)
-	return err
+func (q *Queries) Push(ctx context.Context, arg PushParams) (int64, error) {
+	result, err := q.db.Exec(ctx, push, arg.Owner, arg.Repo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

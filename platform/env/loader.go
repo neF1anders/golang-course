@@ -1,17 +1,15 @@
 package env
 
 import (
-	"log"
+	"log/slog"
+	"os"
 
 	"github.com/ilyakaznacheev/cleanenv"
 )
 
-func MustLoad(path string, cfg interface{}) {
+func MustLoad(path string, cfg any) {
 	if err := cleanenv.ReadConfig(path, cfg); err != nil {
-		log.Fatalf("cannot read config: %v", err)
-	}
-
-	if err := cleanenv.ReadEnv(cfg); err != nil {
-		log.Fatalf("cannot read env: %v", err)
+		slog.Error("cannot read config", "path", path, "error", err)
+		os.Exit(1)
 	}
 }

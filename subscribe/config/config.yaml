@@ -1,9 +1,5 @@
-app:
-  app_name: "repo-stat-subscriber"
-
 grpc:
   address: "localhost:8085"
-  timeout: "5s"
 
 logger:
   log_level: "DEBUG"
@@ -15,7 +11,3 @@ database:
   password: "postgres"
   dbname: "subscriptions"
   sslmode: "disable"
-
-services:
-  api: "api:8081"
-  collector: "collector:8084"

@@ -9,9 +9,9 @@ import (
 )
 
 type Querier interface {
-	Delete(ctx context.Context, arg DeleteParams) error
+	Delete(ctx context.Context, arg DeleteParams) (int64, error)
 	List(ctx context.Context) ([]ListRow, error)
-	Push(ctx context.Context, arg PushParams) error
+	Push(ctx context.Context, arg PushParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

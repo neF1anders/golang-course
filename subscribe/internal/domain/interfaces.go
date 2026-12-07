@@ -1,14 +1,13 @@
 package domain
 
-import (
-	"context"
-)
+import "context"
 
-type Pinger interface {
-	PingRepo(ctx context.Context, slug Slug) error
+type RepositoryChecker interface {
+	Exists(ctx context.Context, slug Slug) error
 }
-type Retriever interface {
+
+type SubscriptionRepository interface {
 	List(ctx context.Context) ([]Slug, error)
-	Push(ctx context.Context, slug Slug) error
-	Delete(ctx context.Context, slug Slug) error
+	Add(ctx context.Context, slug Slug) error
+	Remove(ctx context.Context, slug Slug) error
 }

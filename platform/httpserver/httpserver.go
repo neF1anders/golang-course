@@ -3,9 +3,12 @@ package httpserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 )
+
+const shutdownTimeout = 10 * time.Second
 
 type Config struct {
 	Address string        `yaml:"address" env:"LISTEN_ADDRESS" env-default:"localhost:8080"`
@@ -29,18 +32,19 @@ func New(cfg Config, handler http.Handler) *Server {
 }
 
 func (s *Server) Run(ctx context.Context) error {
+	shutdownErr := make(chan error, 1)
 	go func() {
 		<-ctx.Done()
-
-		ctxShutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
-
-		_ = s.srv.Shutdown(ctxShutdown)
+		shutdownErr <- s.srv.Shutdown(shutdownCtx)
 	}()
 
-	err := s.srv.ListenAndServe()
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
+	if err := s.srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serve http: %w", err)
 	}
-	return err
+	if err := <-shutdownErr; err != nil {
+		return fmt.Errorf("shutdown http server: %w", err)
+	}
+	return nil
 }

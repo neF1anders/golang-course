@@ -2,39 +2,41 @@ package usecase
 
 import (
 	"context"
+
 	"repo-stat/api/internal/domain"
 )
 
-type RetrieverUseCase struct {
-	cache Cache
-	db    Retriever
+type Subscriptions struct {
+	service SubscriptionService
+	cache   Cache
 }
 
-func NewRetrieverUseCase(db Retriever, cache Cache) *RetrieverUseCase {
-	return &RetrieverUseCase{
-		cache: cache,
-		db:    db,
-	}
+func NewSubscriptions(service SubscriptionService, cache Cache) *Subscriptions {
+	return &Subscriptions{service: service, cache: cache}
 }
 
-func (u *RetrieverUseCase) Subscribe(ctx context.Context, slug domain.Slug) error {
-	if err := u.db.Subscribe(ctx, slug); err != nil {
+func (uc *Subscriptions) Subscribe(ctx context.Context, slug domain.Slug) error {
+	if !slug.Valid() {
+		return domain.ErrInvalidSlug
+	}
+	if err := uc.service.Subscribe(ctx, slug); err != nil {
 		return err
 	}
-	_ = u.cache.Delete(ctx, subInfoCacheKey)
+	_ = uc.cache.Delete(ctx, subInfoCacheKey)
 	return nil
 }
-func (u *RetrieverUseCase) Unsubscribe(ctx context.Context, slug domain.Slug) error {
-	if err := u.db.Unsubscribe(ctx, slug); err != nil {
+
+func (uc *Subscriptions) Unsubscribe(ctx context.Context, slug domain.Slug) error {
+	if !slug.Valid() {
+		return domain.ErrInvalidSlug
+	}
+	if err := uc.service.Unsubscribe(ctx, slug); err != nil {
 		return err
 	}
-	_ = u.cache.Delete(ctx, subInfoCacheKey)
+	_ = uc.cache.Delete(ctx, subInfoCacheKey)
 	return nil
 }
-func (u *RetrieverUseCase) SubInfo(ctx context.Context) ([]domain.Slug, error) {
-	slugs, err := u.db.SubInfo(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return slugs, nil
+
+func (uc *Subscriptions) List(ctx context.Context) ([]domain.Slug, error) {
+	return uc.service.List(ctx)
 }

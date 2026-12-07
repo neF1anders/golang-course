@@ -1,10 +1,8 @@
-package adapter
+package github
 
 import (
 	"context"
 	"fmt"
-	"log"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -12,31 +10,43 @@ import (
 )
 
 type Client struct {
-	log  *slog.Logger
-	conn *http.Client
+	http    *http.Client
+	baseURL string
 }
 
-func NewClient(log *slog.Logger) *Client {
+func NewClient() *Client {
 	return &Client{
-		conn: &http.Client{Timeout: 10 * time.Second},
-		log:  log,
+		http:    &http.Client{Timeout: 10 * time.Second},
+		baseURL: "https://github.com",
 	}
 }
 
-func (c *Client) PingRepo(ctx context.Context, slug domain.Slug) error {
-	url := fmt.Sprintf("https://github.com/%s/%s", slug.Owner, slug.Repo)
-	resp, err := c.conn.Head(url)
+func (c *Client) Exists(ctx context.Context, slug domain.Slug) error {
+	url := fmt.Sprintf("%s/%s/%s", c.baseURL, slug.Owner, slug.Repo)
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("build request: %w", err)
 	}
-	defer func() {
-		err := resp.Body.Close()
-		if err != nil {
-			log.Printf("Error during closing responce body in fetcher: %v", err)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-	}()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("repository not found or unavailable: status %d", resp.StatusCode)
+		return fmt.Errorf("%w: %w", domain.ErrGitHubUnavailable, err)
 	}
-	return nil
+	_ = resp.Body.Close()
+	return statusToError(resp.StatusCode)
+}
+
+func statusToError(code int) error {
+	switch code {
+	case http.StatusOK:
+		return nil
+	case http.StatusNotFound:
+		return domain.ErrRepositoryNotFound
+	case http.StatusTooManyRequests, http.StatusForbidden:
+		return domain.ErrGitHubRateLimited
+	default:
+		return fmt.Errorf("%w: unexpected status %d", domain.ErrGitHubUnavailable, code)
+	}
 }

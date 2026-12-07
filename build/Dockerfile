@@ -7,6 +7,7 @@ RUN go mod download
 ARG SERVICE
 COPY platform platform
 COPY proto proto
+COPY contracts contracts
 COPY ${SERVICE} ${SERVICE}
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app ./${SERVICE}/cmd/app \
     && if [ -d ${SERVICE}/db/migrations ]; then mkdir -p /out/db && cp -r ${SERVICE}/db/migrations /out/db/; fi

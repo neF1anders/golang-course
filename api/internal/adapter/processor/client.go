@@ -2,64 +2,64 @@ package processor
 
 import (
 	"context"
-	"log/slog"
-	"repo-stat/api/internal/domain"
-
-	processorpb "repo-stat/proto/processor"
+	"time"
 
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/codes"
+
+	"repo-stat/api/internal/domain"
+	"repo-stat/platform/grpcclient"
+	"repo-stat/platform/grpcerr"
+	processorpb "repo-stat/proto/processor"
 )
 
-type Client struct {
-	log  *slog.Logger
-	conn *grpc.ClientConn
-	pb   processorpb.ProcessorClient
+var errorMapping = map[codes.Code]error{
+	codes.Unavailable: domain.ErrServiceUnavailable,
 }
 
-func NewClient(address string, log *slog.Logger) (*Client, error) {
-	conn, err := grpc.NewClient(
-		address,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	)
+type Client struct {
+	conn    *grpc.ClientConn
+	client  processorpb.ProcessorClient
+	timeout time.Duration
+}
+
+func NewClient(address string, timeout time.Duration) (*Client, error) {
+	conn, err := grpcclient.New(address)
 	if err != nil {
 		return nil, err
 	}
-
-	return &Client{
-		log:  log,
-		conn: conn,
-		pb:   processorpb.NewProcessorClient(conn),
-	}, nil
+	return &Client{conn: conn, client: processorpb.NewProcessorClient(conn), timeout: timeout}, nil
 }
 
-func (c *Client) Ping(ctx context.Context) (domain.PingStatus, error) {
-	_, err := c.pb.Ping(ctx, &processorpb.PingRequest{})
-	if err != nil {
-		c.log.Error("processor ping failed", "error", err)
-		return domain.PingStatusDown, err
-	}
+func (c *Client) Name() string {
+	return "processor"
+}
 
-	return domain.PingStatusUp, nil
+func (c *Client) CheckHealth(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	return grpcclient.CheckHealth(ctx, c.conn)
 }
 
 func (c *Client) GetSubInfo(ctx context.Context) ([]domain.Repo, error) {
-	data, err := c.pb.GetSubInfo(ctx, &processorpb.Empty{})
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+
+	reply, err := c.client.GetSubInfo(ctx, &processorpb.Empty{})
 	if err != nil {
-		c.log.Error("processor sub-fetch failed", "error", err)
-		return nil, err
+		return nil, grpcerr.FromStatus(err, errorMapping, domain.ErrUpstreamFailure)
 	}
-	res := make([]domain.Repo, 0, len(data.Subscriptions))
-	for _, el := range data.Subscriptions {
-		res = append(res, domain.Repo{
-			Name:        el.Name,
-			Description: el.Description,
-			Stars:       int(el.Stars),
-			Forks:       int(el.Forks),
-			Date:        el.Date.AsTime(),
+	repos := make([]domain.Repo, 0, len(reply.GetSubscriptions()))
+	for _, repo := range reply.GetSubscriptions() {
+		repos = append(repos, domain.Repo{
+			Name:        repo.GetName(),
+			Description: repo.GetDescription(),
+			Stars:       int(repo.GetStars()),
+			Forks:       int(repo.GetForks()),
+			CreatedAt:   repo.GetDate().AsTime(),
 		})
 	}
-	return res, nil
+	return repos, nil
 }
 
 func (c *Client) Close() error {

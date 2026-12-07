@@ -9,7 +9,7 @@ import (
 )
 
 type Querier interface {
-	Delete(ctx context.Context, name string) error
+	DeleteAll(ctx context.Context) error
 	List(ctx context.Context) ([]Info, error)
 	Push(ctx context.Context, arg PushParams) error
 }

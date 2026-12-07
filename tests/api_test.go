@@ -137,7 +137,7 @@ func TestPing(t *testing.T) {
 
 	services := serviceMap(body.Services)
 	require.Equal(t, "up", services["processor"], "processor should be up")
-	require.Equal(t, "up", services["subscriber"], "subscriber should be up")
+	require.Equal(t, "up", services["subscribe"], "subscribe should be up")
 }
 
 func TestPingHelpfulFailureMessage(t *testing.T) {
@@ -152,7 +152,7 @@ func TestPingHelpfulFailureMessage(t *testing.T) {
 		_ = json.NewDecoder(resp.Body).Decode(&body)
 
 		services := serviceMap(body.Services)
-		t.Fatalf("api is degraded: processor=%s subscriber=%s", services["processor"], services["subscriber"])
+		t.Fatalf("api is degraded: processor=%s subscribe=%s", services["processor"], services["subscribe"])
 	}
 
 	require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -224,6 +224,27 @@ func TestSubscribeInvalidRepo(t *testing.T) {
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	require.Equal(t, http.StatusNotFound, resp.StatusCode, "invalid repo should return 404")
+	requireErrorBody(t, resp)
+}
+
+func TestSubscribeMissingParams(t *testing.T) {
+	waitForAPI(t)
+
+	resp, err := client.Post(address+"/subscriptions?owner=golang", "", nil)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode, "missing repo should return 400")
+	requireErrorBody(t, resp)
+}
+
+func requireErrorBody(t *testing.T, resp *http.Response) {
+	t.Helper()
+	require.Equal(t, "application/json", resp.Header.Get("Content-Type"))
+	var body struct {
+		Error string `json:"error"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	require.NotEmpty(t, body.Error)
 }
 
 func TestUnsubscribeNotFound(t *testing.T) {
@@ -278,7 +299,6 @@ func TestSubscriptionsInfoMultiple(t *testing.T) {
 		return true
 	}, 20*time.Second, 1*time.Second, "not all repositories had info with stars")
 
-	// Очистка
 	for _, r := range repos {
 		unsubscribe(t, r.owner, r.repo)
 	}

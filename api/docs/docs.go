@@ -17,23 +17,16 @@ const docTemplate = `{
     "paths": {
         "/api/ping": {
             "get": {
-                "description": "Check processor and subscriber health",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "ping"
+                    "health"
                 ],
-                "summary": "Ping services",
+                "summary": "Health of the downstream services",
                 "responses": {
                     "200": {
                         "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/dto.PingResponse"
-                        }
-                    },
-                    "503": {
-                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/dto.PingResponse"
                         }
@@ -43,14 +36,13 @@ const docTemplate = `{
         },
         "/subscriptions": {
             "get": {
-                "description": "Returns the list of all subscribed repositories",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "subscriptions"
                 ],
-                "summary": "Get subscriptions list",
+                "summary": "List subscriptions",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -58,37 +50,45 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.Slugs"
                         }
                     },
-                    "500": {
-                        "description": "internal server error",
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
             },
             "post": {
-                "description": "Add a new subscription to track a GitHub repository",
-                "consumes": [
-                    "application/json"
-                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "subscriptions"
                 ],
-                "summary": "Subscribe to a repository",
+                "summary": "Subscribe to a GitHub repository",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "GitHub repo owner",
+                        "description": "Repository owner",
                         "name": "owner",
                         "in": "query",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "GitHub repo name",
+                        "description": "Repository name",
                         "name": "repo",
                         "in": "query",
                         "required": true
@@ -98,61 +98,57 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/dto.SubscribeResponse"
                         }
                     },
                     "400": {
-                        "description": "invalid request body or missing fields",
+                        "description": "Bad Request",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "repository not found on GitHub",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "subscription already exists",
+                        "description": "Conflict",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
-                    "500": {
-                        "description": "internal server error",
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
             },
             "delete": {
-                "description": "Remove an existing subscription",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
                 "tags": [
                     "subscriptions"
                 ],
-                "summary": "Unsubscribe from a repository",
+                "summary": "Unsubscribe from a GitHub repository",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "GitHub repo owner",
+                        "description": "Repository owner",
                         "name": "owner",
                         "in": "query",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "GitHub repo name",
+                        "description": "Repository name",
                         "name": "repo",
                         "in": "query",
                         "required": true
@@ -160,30 +156,30 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "204": {
-                        "description": "No Content",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
+                        "description": ""
                     },
                     "400": {
-                        "description": "invalid request body or missing fields",
+                        "description": "Bad Request",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "subscription not found",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
-                    "500": {
-                        "description": "internal server error",
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
@@ -191,14 +187,14 @@ const docTemplate = `{
         },
         "/subscriptions/info": {
             "get": {
-                "description": "Get subscribed GitHub repositories information",
+                "description": "Served from Redis when cached, otherwise from the processor service.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "repositories"
+                    "subscriptions"
                 ],
-                "summary": "Get subscribed repositories info",
+                "summary": "Statistics of subscribed repositories",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -206,22 +202,28 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.Repos"
                         }
                     },
-                    "400": {
-                        "description": "Bad Request",
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
-                    "404": {
-                        "description": "Not Found",
+                    "502": {
+                        "description": "Bad Gateway",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "503": {
                         "description": "Service Unavailable",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "504": {
+                        "description": "Gateway Timeout",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
@@ -229,6 +231,14 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "dto.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.PingResponse": {
             "type": "object",
             "properties": {
@@ -306,6 +316,20 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "dto.SubscribeResponse": {
+            "type": "object",
+            "properties": {
+                "owner": {
+                    "type": "string"
+                },
+                "repo": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
         }
     }
 }`
@@ -317,7 +341,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Repo Stat API",
-	Description:      "API for repository statistics",
+	Description:      "GitHub repository statistics behind an API gateway with caching and rate limiting.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 }

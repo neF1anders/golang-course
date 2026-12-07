@@ -39,7 +39,7 @@ test: check-container-runtime ## Start a clean stack and run integration tests
 	@$(MAKE) run-tests; status=$$?; $(MAKE) down-volumes; exit $$status
 
 run-tests: ## Run integration tests against a running stack
-	$(CONTAINER_RUNTIME) run --rm --network=host tests:latest
+	$(CONTAINER_RUNTIME) compose --profile tests build tests && $(CONTAINER_RUNTIME) run --rm --network=host repo-stat/tests:latest
 
 rate-limit-test: ## Burst requests at the running stack and expect 429
 	./scripts/rate_limit_test.sh $(API_URL)/subscriptions/info
@@ -59,8 +59,7 @@ proto: ## Compile protobuf files
 	PATH="$(GOBIN):$$PATH" protoc \
 		--go_out=. --go_opt=paths=source_relative \
 		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
-		proto/subscriber/subscriber.proto proto/subscribe/subscribe.proto \
-		proto/collector/collector.proto proto/processor/processor.proto
+		proto/subscribe/subscribe.proto proto/processor/processor.proto
 
 protolint:
 	$(PROTOLINT) .

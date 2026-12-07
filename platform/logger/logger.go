@@ -6,21 +6,15 @@ import (
 )
 
 type Config struct {
-	LogLevel string `yaml:"log_level" default:"DEBUG"`
+	LogLevel string `yaml:"log_level" env:"LOG_LEVEL" env-default:"INFO"`
 }
 
 func MustMakeLogger(logLevel string) *slog.Logger {
 	var level slog.Level
-	switch logLevel {
-	case "DEBUG":
-		level = slog.LevelDebug
-	case "INFO":
-		level = slog.LevelInfo
-	case "ERROR":
-		level = slog.LevelError
-	default:
+	if err := level.UnmarshalText([]byte(logLevel)); err != nil {
 		panic("unknown log level: " + logLevel)
 	}
-	handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})
-	return slog.New(handler)
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	slog.SetDefault(log)
+	return log
 }
